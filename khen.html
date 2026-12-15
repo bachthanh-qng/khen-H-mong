@@ -280,9 +280,9 @@
 
     <a-entity id="marker-target" mindar-image-target="targetIndex: 0">
       <!-- Lớp búng ra từ mặt hình ảnh mốc -->
-      <a-entity id="emerge-rig" position="0 0 0.01" scale="0.01 0.01 0.01" visible="false">
-        <!-- Lớp xoay 360 độ & zoom theo người dùng; khi mới hiện mặt khèn quay về hướng người xem -->
-        <a-entity id="spin-rig" rotation="0 0 0" scale="1 1 1">
+      <a-entity id="emerge-rig" position="0 0 0.005" scale="0.01 0.01 0.01" visible="false">
+        <!-- Lớp xoay 360 độ & zoom theo người dùng -->
+        <a-entity id="spin-rig" rotation="0 180 0" scale="1 1 1">
           <a-gltf-model
             id="drum-3d"
             src="https://huggingface.co/linhtrongdong26/KHEN/resolve/main/Kh%C3%A8n%20H'M%C3%B4ng.glb"
@@ -338,15 +338,15 @@
     let markerVisible = false;
     let modelLoaded = false;
 
-    // Hiệu ứng búng ra từ mặt hình ảnh mốc (hạ độ cao Oz so với ảnh mốc)
+    // Hiệu ứng búng ra từ mặt hình ảnh mốc (sát ảnh mốc hơn trên trục Oz)
     let emergeProgress = 0;
     let isEmerging = false;
     const BASE_EMERGE_SCALE = 1.25;
-    const TARGET_Z = 0.08;
+    const TARGET_Z = 0.02;
 
-    // Hướng mặc định ban đầu: quay về hướng người xem
+    // Đảo chiều mặc định 180° quanh trục Y để ống dài chỉa về phía màn hình khi mới hiện
     const INITIAL_ROT_X = 0;
-    const INITIAL_ROT_Y = 0;
+    const INITIAL_ROT_Y = 180;
     const initialQuat = new THREE.Quaternion().setFromEuler(
       new THREE.Euler(
         THREE.MathUtils.degToRad(INITIAL_ROT_X),
@@ -438,7 +438,7 @@
       currentZoom = 1.0;
 
       emergeRig.setAttribute('visible', 'false');
-      emergeRig.object3D.position.set(0, 0, 0.01);
+      emergeRig.object3D.position.set(0, 0, 0.005);
       emergeRig.object3D.quaternion.identity();
       emergeRig.object3D.scale.set(0.01, 0.01, 0.01);
       spinRig.object3D.quaternion.copy(initialQuat);
@@ -621,7 +621,7 @@
         if (isEmerging) {
           emergeProgress = Math.min(1, emergeProgress + dt * 1.45);
           const eased = easeOutBack(emergeProgress);
-          zPos = 0.01 + Math.max(0, eased) * (TARGET_Z - 0.01);
+          zPos = 0.005 + Math.max(0, eased) * (TARGET_Z - 0.005);
           sVal = 0.01 + Math.max(0, eased) * (BASE_EMERGE_SCALE - 0.01);
           if (emergeProgress >= 1) {
             isEmerging = false;
