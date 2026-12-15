@@ -251,7 +251,7 @@
             src="https://huggingface.co/linhtrongdong26/KHEN/resolve/main/Kh%C3%A8n%20H'M%C3%B4ng.glb"
             position="0 0 0"
             rotation="0 0 0"
-            scale="0.012 0.012 0.012">
+            scale="0.035 0.035 0.035">
 
             <a-entity id="pt-1" position="1.459714249375165 5.533781463349147 72.76822616941521"></a-entity>
             <a-entity id="pt-2" position="2.4971471233919402 -2.5452662115784204 76.49871590125692"></a-entity>
@@ -554,4 +554,104 @@
         btn.classList.add('active');
         detailTitle.textContent = info.title;
         detailDesc.textContent = info.desc;
-        detailCard.
+        detailCard.style.display = 'block';
+      });
+    });
+
+    detailClose.addEventListener('click', (e) => {
+      e.stopPropagation();
+      detailCard.style.display = 'none';
+      document.querySelectorAll('.hotspot-btn').forEach((b) => b.classList.remove('active'));
+    });
+
+    let lastTime = performance.now();
+
+    function updateLoop(now) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (markerVisible) {
+        const targetObj = targetEl.object3D;
+        const emergeObj = emergeRig.object3D;
+
+        let zPos = TARGET_Z;
+        let sVal = BASE_EMERGE_SCALE;
+
+        // Hiệu ứng búng ra từ mặt hình ảnh mốc
+        if (isEmerging) {
+          emergeProgress = Math.min(1, emergeProgress + dt * 1.45);
+          const eased = easeOutBack(emergeProgress);
+          zPos = 0.01 + Math.max(0, eased) * (TARGET_Z - 0.01);
+          sVal = 0.01 + Math.max(0, eased) * (BASE_EMERGE_SCALE - 0.01);
+          if (emergeProgress >= 1) {
+            isEmerging = false;
+          }
+        }
+
+        // Làm mượt pose của targetObj bằng cách nội suy trên emergeObj (không đè lên targetObj)
+        if (targetObj && emergeObj) {
+          localDesiredPos.set(0, 0, zPos);
+
+          if (!hasSmoothedPose) {
+            smoothPos.copy(targetObj.position);
+            smoothQuat.copy(targetObj.quaternion);
+            hasSmoothedPose = true;
+          } else {
+            const posAlpha = 1 - Math.exp(-7.5 * dt);
+            const rotAlpha = 1 - Math.exp(-6.5 * dt);
+            smoothPos.lerp(targetObj.position, posAlpha);
+            smoothQuat.slerp(targetObj.quaternion, rotAlpha);
+          }
+
+          // Quy đổi smoothPos & smoothQuat về hệ tọa độ cục bộ của targetObj
+          invTargetQuat.copy(targetObj.quaternion).invert();
+          emergeObj.quaternion.copy(invTargetQuat).multiply(smoothQuat);
+          emergeObj.position.copy(smoothPos).sub(targetObj.position).applyQuaternion(invTargetQuat).add(localDesiredPos);
+          emergeObj.scale.set(sVal, sVal, sVal);
+        }
+
+        // Giữ nguyên hướng mặc định cho tới khi người dùng tự xoay/zoom
+        if (!hasUserInteracted) {
+          currentQuat.copy(initialQuat);
+          currentZoom = 1.0;
+        } else {
+          const rotLerp = 1 - Math.exp(-22 * dt);
+          currentQuat.slerp(targetQuat, rotLerp);
+          currentZoom += (targetZoom - currentZoom) * rotLerp;
+        }
+
+        spinRig.object3D.quaternion.copy(currentQuat);
+        spinRig.object3D.scale.set(currentZoom, currentZoom, currentZoom);
+      }
+
+      const cam = sceneEl && sceneEl.camera;
+      if (markerVisible && cam) {
+        const w = window.innerWidth;
+        const h = window.innerHeight;
+
+        slots.forEach(({ ptEl, btnEl }) => {
+          if (!ptEl || !ptEl.object3D) return;
+          ptEl.object3D.getWorldPosition(worldPos);
+          worldPos.project(cam);
+
+          const behindCamera = worldPos.z > 1;
+          const x = (worldPos.x * 0.5 + 0.5) * w;
+          const y = (-worldPos.y * 0.5 + 0.5) * h;
+
+          if (!behindCamera && x >= 0 && x <= w && y >= 0 && y <= h) {
+            btnEl.style.display = 'flex';
+            btnEl.style.left = `${x}px`;
+            btnEl.style.top = `${y}px`;
+          } else {
+            btnEl.style.display = 'none';
+          }
+        });
+      }
+
+      requestAnimationFrame(updateLoop);
+    }
+
+    requestAnimationFrame(updateLoop);
+  </script>
+</body>
+</html>
