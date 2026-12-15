@@ -363,10 +363,10 @@
     let lastY = 0;
     const targetQuat = new THREE.Quaternion().copy(initialQuat);
     const currentQuat = new THREE.Quaternion().copy(initialQuat);
-    const deltaQuat = new THREE.Quaternion();
     const rotAxisY = new THREE.Vector3(0, 1, 0);
     const rotAxisX = new THREE.Vector3(1, 0, 0);
-    const invParentQuat = new THREE.Quaternion();
+    const qYaw = new THREE.Quaternion();
+    const qPitch = new THREE.Quaternion();
 
     // Zoom 2 ngón tay (pinch)
     let isPinching = false;
@@ -484,27 +484,20 @@
       return Math.hypot(dx, dy);
     }
 
-    const qYaw = new THREE.Quaternion();
-    const qPitch = new THREE.Quaternion();
-
+    // Xoay 360° tự do không khóa trục: yaw quanh trục Y, pitch quanh trục X
     function applyDragQuaternion(dx, dy) {
-      const yawAngle = dx * 0.0125;
-      const pitchAngle = dy * 0.0125;
+      const yawAngle = dx * 0.014;
+      const pitchAngle = dy * 0.014;
 
       qYaw.setFromAxisAngle(rotAxisY, yawAngle);
       qPitch.setFromAxisAngle(rotAxisX, pitchAngle);
 
-      // Xoay theo trục màn hình rồi quy đổi sang hệ tọa độ cục bộ của spinRig
-      deltaQuat.multiplyQuaternions(qPitch, qYaw);
-      if (spinRig && spinRig.object3D && spinRig.object3D.parent) {
-        spinRig.object3D.parent.getWorldQuaternion(invParentQuat).invert();
-        deltaQuat.premultiply(invParentQuat).multiply(spinRig.object3D.parent.getWorldQuaternion(new THREE.Quaternion()));
-      }
-
-      targetQuat.premultiply(deltaQuat).normalize();
+      targetQuat.premultiply(qYaw);
+      targetQuat.multiply(qPitch);
+      targetQuat.normalize();
     }
 
-    window.addEventListener('touchstart', (e) => {
+    function onTouchStart(e) {
       if (!markerVisible) return;
       if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
 
@@ -519,9 +512,9 @@
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
       }
-    }, { passive: true });
+    }
 
-    window.addEventListener('touchmove', (e) => {
+    function onTouchMove(e) {
       if (!markerVisible) return;
 
       if (isPinching && e.touches.length === 2) {
@@ -540,9 +533,9 @@
         lastY = y;
         applyDragQuaternion(dx, dy);
       }
-    }, { passive: true });
+    }
 
-    window.addEventListener('touchend', (e) => {
+    function onTouchEnd(e) {
       if (e.touches.length < 2) {
         isPinching = false;
       }
@@ -553,37 +546,41 @@
         lastX = e.touches[0].clientX;
         lastY = e.touches[0].clientY;
       }
-    });
+    }
+
+    document.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
+    document.addEventListener('touchmove', onTouchMove, { passive: true, capture: true });
+    document.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
 
     // Hỗ trợ kéo chuột / con lăn trên máy tính
-    window.addEventListener('mousedown', (e) => {
+    document.addEventListener('mousedown', (e) => {
       if (!markerVisible || e.button !== 0) return;
       if (e.target.closest('.hotspot-btn') || e.target.closest('#detail-card')) return;
       isDragging = true;
       hasUserInteracted = true;
       lastX = e.clientX;
       lastY = e.clientY;
-    });
+    }, true);
 
-    window.addEventListener('mousemove', (e) => {
+    document.addEventListener('mousemove', (e) => {
       if (!isDragging || !markerVisible) return;
       const dx = e.clientX - lastX;
       const dy = e.clientY - lastY;
       lastX = e.clientX;
       lastY = e.clientY;
       applyDragQuaternion(dx, dy);
-    });
+    }, true);
 
-    window.addEventListener('mouseup', () => {
+    document.addEventListener('mouseup', () => {
       isDragging = false;
-    });
+    }, true);
 
-    window.addEventListener('wheel', (e) => {
+    document.addEventListener('wheel', (e) => {
       if (!markerVisible) return;
       hasUserInteracted = true;
       const delta = e.deltaY > 0 ? -0.1 : 0.1;
       targetZoom = Math.max(MIN_ZOOM, Math.min(MAX_ZOOM, targetZoom + delta));
-    }, { passive: true });
+    }, { passive: true, capture: true });
 
     document.querySelectorAll('.hotspot-btn').forEach((btn) => {
       btn.addEventListener('click', (e) => {
