@@ -70,7 +70,7 @@
 
     #status-badge {
       position: fixed;
-      top: 16px;
+      top: 14px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 25;
@@ -82,9 +82,9 @@
       -webkit-backdrop-filter: blur(10px);
       border: 1px solid rgba(214, 188, 155, 0.35);
       color: #f5ebe0;
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 500;
-      padding: 8px 16px;
+      padding: 7px 15px;
       border-radius: 999px;
       box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
       pointer-events: none;
@@ -102,6 +102,48 @@
       background: #d6bc9b;
       box-shadow: 0 0 8px rgba(214, 188, 155, 0.75);
       flex-shrink: 0;
+    }
+
+    /* Banner giới thiệu tên nhạc cụ */
+    #instrument-header {
+      position: fixed;
+      top: 56px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 24;
+      pointer-events: none;
+      text-align: center;
+      background: linear-gradient(180deg, rgba(34, 24, 17, 0.82), rgba(20, 14, 10, 0.88));
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid rgba(214, 188, 155, 0.38);
+      border-radius: 16px;
+      padding: 8px 18px 9px;
+      box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
+      max-width: calc(100vw - 28px);
+      transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    #instrument-header.active {
+      border-color: rgba(245, 222, 190, 0.72);
+      box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 3px rgba(214, 188, 155, 0.16);
+    }
+
+    .instrument-kicker {
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+      color: #d6bc9b;
+      margin-bottom: 2px;
+    }
+
+    .instrument-name {
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      color: #fff8f0;
+      line-height: 1.2;
     }
 
     #hotspot-layer {
@@ -207,6 +249,11 @@
 
   <div id="status-badge">Đang tìm ảnh mốc...</div>
 
+  <header id="instrument-header" aria-label="Tên nhạc cụ">
+    <div class="instrument-kicker">Nhạc cụ hơi truyền thống vùng cao</div>
+    <div class="instrument-name">Khèn H'Mông</div>
+  </header>
+
   <div id="scan-reticle" aria-hidden="true">
     <div class="reticle-box">
       <span class="reticle-corner tl"></span>
@@ -251,7 +298,7 @@
             src="https://huggingface.co/linhtrongdong26/KHEN/resolve/main/Kh%C3%A8n%20H'M%C3%B4ng.glb"
             position="0 0 0"
             rotation="0 0 0"
-            scale="0.035 0.035 0.035">
+            scale="0.014 0.014 0.014">
 
             <a-entity id="pt-1" position="1.459714249375165 5.533781463349147 72.76822616941521"></a-entity>
             <a-entity id="pt-2" position="2.4971471233919402 -2.5452662115784204 76.49871590125692"></a-entity>
@@ -267,15 +314,15 @@
     const HOTSPOT_INFO = {
       1: {
         title: 'Lỗ bấm',
-        desc: 'Các lỗ tròn nhỏ khoét trên thân từng ống trúc ở đoạn sát ngay bên ngoài bầu hơi, nơi ngón tay người chơi bịt/mở để đổi cao độ nốt nhạc.'
+        desc: 'Các lỗ tròn nhỏ khoét trên thân từng ống trúc ở đoạn sát ngay bên ngoài bầu hơi, nơi ngón tay người chơi bịt/mở linh hoạt để đổi cao độ nốt nhạc và tạo nét luyến đặc trưng của tiếng khèn.'
       },
       2: {
         title: 'Bầu hơi (thân khèn)',
-        desc: 'Là khối gỗ lớn nhất nằm ở phần đầu thuôn dài (trông giống cán cầm hoặc thân thuyền nhỏ).'
+        desc: 'Là khối gỗ lớn nhất nằm ở phần đầu thuôn dài (trông giống cán cầm hoặc thân thuyền nhỏ), có khoang rỗng bên trong để dẫn luồng hơi vừa thổi vừa hít vào các ống nứa.'
       },
       3: {
         title: 'Các ống khèn',
-        desc: 'Là 6 ống trúc/nứa dài ngắn khác nhau cắm xuyên ngang qua phần bụng của bầu hơi và tỏa dài ra phía sau.'
+        desc: 'Là 6 ống trúc/nứa dài ngắn khác nhau cắm xuyên ngang qua phần bụng của bầu hơi và tỏa dài ra phía sau; bên trong có lưỡi gà đồng nhỏ rung lên khi có luồng khí đi qua.'
       }
     };
 
@@ -285,6 +332,7 @@
     const spinRig = document.querySelector('#spin-rig');
     const modelEl = document.querySelector('#drum-3d');
     const statusBadge = document.querySelector('#status-badge');
+    const instrumentHeader = document.querySelector('#instrument-header');
     const scanReticle = document.querySelector('#scan-reticle');
     const detailCard = document.querySelector('#detail-card');
     const detailTitle = document.querySelector('#detail-title');
@@ -375,8 +423,10 @@
       if (!markerVisible) {
         statusBadge.textContent = 'Đang tìm ảnh mốc...';
         scanReticle.classList.remove('hidden');
+        instrumentHeader.classList.remove('active');
       } else {
         scanReticle.classList.add('hidden');
+        instrumentHeader.classList.add('active');
         if (!modelLoaded) {
           statusBadge.textContent = 'Đã nhận nền — đang tải 3D...';
         } else {
