@@ -104,10 +104,10 @@
       flex-shrink: 0;
     }
 
-    /* Banner giới thiệu tên nhạc cụ */
+    /* Tên nhạc cụ */
     #instrument-header {
       position: fixed;
-      top: 56px;
+      top: 54px;
       left: 50%;
       transform: translateX(-50%);
       z-index: 24;
@@ -118,7 +118,7 @@
       -webkit-backdrop-filter: blur(12px);
       border: 1px solid rgba(214, 188, 155, 0.38);
       border-radius: 16px;
-      padding: 8px 18px 9px;
+      padding: 8px 18px;
       box-shadow: 0 10px 26px rgba(0, 0, 0, 0.38);
       max-width: calc(100vw - 28px);
       transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
@@ -127,15 +127,6 @@
     #instrument-header.active {
       border-color: rgba(245, 222, 190, 0.72);
       box-shadow: 0 12px 28px rgba(0, 0, 0, 0.48), 0 0 0 3px rgba(214, 188, 155, 0.16);
-    }
-
-    .instrument-kicker {
-      font-size: 10.5px;
-      font-weight: 600;
-      letter-spacing: 0.12em;
-      text-transform: uppercase;
-      color: #d6bc9b;
-      margin-bottom: 2px;
     }
 
     .instrument-name {
@@ -250,7 +241,6 @@
   <div id="status-badge">Đang tìm ảnh mốc...</div>
 
   <header id="instrument-header" aria-label="Tên nhạc cụ">
-    <div class="instrument-kicker">Nhạc cụ hơi truyền thống vùng cao</div>
     <div class="instrument-name">Khèn H'Mông</div>
   </header>
 
@@ -348,11 +338,11 @@
     let markerVisible = false;
     let modelLoaded = false;
 
-    // Hiệu ứng búng ra từ mặt hình ảnh mốc
+    // Hiệu ứng búng ra từ mặt hình ảnh mốc (hạ độ cao Oz so với ảnh mốc)
     let emergeProgress = 0;
     let isEmerging = false;
     const BASE_EMERGE_SCALE = 1.25;
-    const TARGET_Z = 0.28;
+    const TARGET_Z = 0.08;
 
     // Hướng mặc định ban đầu: quay về hướng người xem
     const INITIAL_ROT_X = 0;
