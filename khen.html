@@ -436,7 +436,7 @@
 
   <button id="sound-toast" type="button" aria-label="Phát âm thanh khèn">
     <span id="sound-icon">♪</span>
-    <span id="sound-label">Chạm ống để nghe (khen.mp3)</span>
+    <span id="sound-label">Chạm ống để nghe</span>
   </button>
 
   <div id="scan-reticle" aria-hidden="true">
@@ -483,13 +483,7 @@
             src="https://huggingface.co/linhtrongdong26/KHEN/resolve/main/khen.glb"
             position="0 0 0"
             rotation="0 0 0"
-            scale="0.014 0.014 0.014">
-
-            <a-entity id="pt-1" position="1.459714249375165 5.533781463349147 72.76822616941521"></a-entity>
-            <a-entity id="pt-2" position="2.4971471233919402 -2.5452662115784204 76.49871590125692"></a-entity>
-            <a-entity id="pt-3" position="1.0532183629610747 49.80246578990499 61.55294747207455"></a-entity>
-
-          </a-gltf-model>
+            scale="0.014 0.014 0.014"></a-gltf-model>
         </a-entity>
       </a-entity>
     </a-entity>
@@ -509,6 +503,13 @@
         title: 'Các ống khèn',
         desc: 'Là 6 ống trúc/nứa dài ngắn khác nhau cắm xuyên ngang qua phần bụng của bầu hơi và tỏa dài ra phía sau; bên trong có lưỡi gà đồng nhỏ rung lên khi có luồng khí đi qua.'
       }
+    };
+
+    // Tọa độ tương đối theo bounding box của model (x, y, z trong [-0.5, 0.5]) để bám đúng tỉ lệ mọi góc xoay & zoom
+    const HOTSPOT_ANCHOR_RATIOS = {
+      1: { rx: 0.06, ry: -0.04, rz: 0.16 },
+      2: { rx: 0.02, ry: -0.26, rz: 0.06 },
+      3: { rx: 0.0, ry: 0.24, rz: -0.05 }
     };
 
     const sceneEl = document.querySelector('a-scene');
@@ -542,22 +543,22 @@
 
       if (playPromise && typeof playPromise.catch === 'function') {
         playPromise.catch((err) => {
-          console.warn('Không phát được ./khen.mp3:', err);
-          soundLabel.textContent = 'Không tìm thấy khen.mp3';
+          console.warn('Không phát được âm thanh khèn:', err);
+          soundLabel.textContent = 'Không phát được âm thanh';
           soundToast.classList.remove('playing');
         });
       }
 
       soundToastTimer = setTimeout(() => {
         soundToast.classList.remove('playing');
-        soundLabel.textContent = 'Chạm ống để nghe (khen.mp3)';
+        soundLabel.textContent = 'Chạm ống để nghe';
       }, 2200);
     }
 
     khenAudio.addEventListener('ended', () => {
       clearTimeout(soundToastTimer);
       soundToast.classList.remove('playing');
-      soundLabel.textContent = 'Chạm ống để nghe (khen.mp3)';
+      soundLabel.textContent = 'Chạm ống để nghe';
     });
 
     soundToast.addEventListener('click', (e) => {
@@ -604,12 +605,17 @@
 
     const slots = [1, 2, 3].map((slot) => ({
       slot,
-      ptEl: document.querySelector(`#pt-${slot}`),
       btnEl: document.querySelector(`#hs-btn-${slot}`)
     }));
 
     let markerVisible = false;
     let modelLoaded = false;
+
+    // Local bounding box của mesh (không phụ thuộc scale cha)
+    const modelLocalBox = new THREE.Box3();
+    const modelLocalCenter = new THREE.Vector3();
+    const modelLocalSize = new THREE.Vector3();
+    let hasModelBox = false;
 
     // Hiệu ứng búng ra từ mặt hình ảnh mốc (sát ảnh mốc hơn trên trục Oz)
     let emergeProgress = 0;
@@ -658,12 +664,40 @@
     const invTargetQuat = new THREE.Quaternion();
     const localDesiredPos = new THREE.Vector3();
     let hasSmoothedPose = false;
-    const worldPos = new THREE.Vector3();
+    const anchorWorldPos = new THREE.Vector3();
 
     function easeOutBack(t) {
       const c1 = 1.45;
       const c3 = c1 + 1;
       return 1 + c3 * Math.pow(t - 1, 3) + c1 * Math.pow(t - 1, 2);
+    }
+
+    function computeModelLocalBox(meshRoot) {
+      if (!meshRoot) return;
+      meshRoot.updateMatrixWorld(true);
+      const invRoot = meshRoot.matrixWorld.clone().invert();
+      modelLocalBox.makeEmpty();
+
+      const tempBox = new THREE.Box3();
+      meshRoot.traverse((node) => {
+        if (node.isMesh && node.geometry) {
+          if (!node.geometry.boundingBox) {
+            node.geometry.computeBoundingBox();
+          }
+          if (node.geometry.boundingBox) {
+            tempBox.copy(node.geometry.boundingBox);
+            tempBox.applyMatrix4(node.matrixWorld);
+            tempBox.applyMatrix4(invRoot);
+            modelLocalBox.union(tempBox);
+          }
+        }
+      });
+
+      if (!modelLocalBox.isEmpty()) {
+        modelLocalBox.getCenter(modelLocalCenter);
+        modelLocalBox.getSize(modelLocalSize);
+        hasModelBox = true;
+      }
     }
 
     function refineWoodMaterials(meshRoot) {
@@ -723,7 +757,9 @@
 
     modelEl.addEventListener('model-loaded', (e) => {
       modelLoaded = true;
-      refineWoodMaterials(e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh'));
+      const root = e.detail && e.detail.model ? e.detail.model : modelEl.getObject3D('mesh');
+      refineWoodMaterials(root);
+      computeModelLocalBox(root);
       refreshStatus();
     });
 
@@ -970,18 +1006,36 @@
       }
 
       const cam = sceneEl && sceneEl.camera;
-      if (markerVisible && cam) {
+      const meshRoot = modelEl && modelEl.getObject3D('mesh');
+      if (markerVisible && cam && meshRoot) {
+        if (!hasModelBox) {
+          computeModelLocalBox(meshRoot);
+        }
+        meshRoot.updateMatrixWorld(true);
+
         const w = window.innerWidth;
         const h = window.innerHeight;
 
-        slots.forEach(({ ptEl, btnEl }) => {
-          if (!ptEl || !ptEl.object3D) return;
-          ptEl.object3D.getWorldPosition(worldPos);
-          worldPos.project(cam);
+        slots.forEach(({ slot, btnEl }) => {
+          const ratio = HOTSPOT_ANCHOR_RATIOS[slot];
+          if (!ratio) return;
 
-          const behindCamera = worldPos.z > 1;
-          const x = (worldPos.x * 0.5 + 0.5) * w;
-          const y = (-worldPos.y * 0.5 + 0.5) * h;
+          if (hasModelBox) {
+            anchorWorldPos.set(
+              modelLocalCenter.x + ratio.rx * modelLocalSize.x,
+              modelLocalCenter.y + ratio.ry * modelLocalSize.y,
+              modelLocalCenter.z + ratio.rz * modelLocalSize.z
+            );
+          } else {
+            anchorWorldPos.set(0, 0, 0);
+          }
+
+          anchorWorldPos.applyMatrix4(meshRoot.matrixWorld);
+          anchorWorldPos.project(cam);
+
+          const behindCamera = anchorWorldPos.z > 1;
+          const x = (anchorWorldPos.x * 0.5 + 0.5) * w;
+          const y = (-anchorWorldPos.y * 0.5 + 0.5) * h;
 
           if (!behindCamera && x >= 0 && x <= w && y >= 0 && y <= h) {
             btnEl.style.display = 'flex';
